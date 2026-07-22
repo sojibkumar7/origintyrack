@@ -128,20 +128,41 @@ async function completeTask(ctx) {
   );
   
   // Follow me @Airdropmanaging
-  if (user.completedTasks.length === 1 && user.referredBy) {
+ if (user.referredBy) {
     const referrer = await User.findOne({ telegramId: user.referredBy });
+
     if (referrer) {
-      referrer.referrals.push({ 
-        userId: user.telegramId, // Follow me @Airdropmanaging
-        username: user.username,
-        completed: true,
-        claimed: true,
-        completedAt: new Date(),
-        referredAt: new Date()
-      });
-      await referrer.save();
+        const alreadyRewarded = referrer.referrals.find(
+            r => String(r.userId) === String(user.telegramId)
+        );
+
+        if (!alreadyRewarded) {
+            const referralBonus = Number(process.env.REFERRAL_BONUS || 0);
+
+            referrer.balance += referralBonus;
+
+            referrer.referrals.push({
+                userId: user.telegramId,
+                username: user.username,
+                completed: true,
+                claimed: true,
+                completedAt: new Date(),
+                referredAt: new Date()
+            });
+
+            await referrer.save();
+
+            try {
+                await ctx.telegram.sendMessage(
+                    referrer.telegramId,
+                    `🎉 You earned ${referralBonus} referral bonus from @${user.username || user.firstName}!`
+                );
+            } catch (e) {
+                console.log(e.message);
+            }
+        }
     }
-  }
+}
   
   // Follow me @Airdropmanaging
   
